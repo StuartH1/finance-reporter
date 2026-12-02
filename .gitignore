@@ -36,3 +36,9 @@ backend/data/local/*.csv
 docker-build.sh
 docker-push.sh
 docker-build-push.sh
+
+
+#infrastructure
+.terraform/
+*.tfstate*
+*.tfvars
