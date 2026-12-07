@@ -132,7 +132,9 @@ function CashFlowTooltip({ active, payload }: CashFlowTooltipProps) {
         <span className={`cashflow-chart-tooltip-dot ${accentClass}`} aria-hidden="true" />
         <span>{label}</span>
       </div>
-      <div className="cashflow-chart-tooltip-value">{formatCurrency(value)}</div>
+      <div className="cashflow-chart-tooltip-value ph-mask" data-ph-mask="">
+        {formatCurrency(value)}
+      </div>
     </div>
   )
 }
@@ -317,15 +319,21 @@ function CashFlowSankeyChart({
           <div className="cashflow-summary">
             <p>
               <span>Income</span>
-              <strong>{formatCurrency(data?.totals.income ?? 0)}</strong>
+              <strong className="ph-mask" data-ph-mask="">
+                {formatCurrency(data?.totals.income ?? 0)}
+              </strong>
             </p>
             <p>
               <span>Expenses</span>
-              <strong>{formatCurrency(data?.totals.expenses ?? 0)}</strong>
+              <strong className="ph-mask" data-ph-mask="">
+                {formatCurrency(data?.totals.expenses ?? 0)}
+              </strong>
             </p>
             <p>
               <span>{(data?.totals.net ?? 0) >= 0 ? 'Savings' : 'Shortfall'}</span>
-              <strong>{formatCurrency(Math.abs(data?.totals.net ?? 0))}</strong>
+              <strong className="ph-mask" data-ph-mask="">
+                {formatCurrency(Math.abs(data?.totals.net ?? 0))}
+              </strong>
             </p>
           </div>
         </>

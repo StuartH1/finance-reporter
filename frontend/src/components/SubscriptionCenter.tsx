@@ -194,7 +194,9 @@ function SubscriptionHero({ summary }: { summary: SubscriptionSummary }) {
   return (
     <section className="sub-hero" aria-label="Subscription summary">
       <div className="sub-hero-item">
-        <span className="sub-hero-value">{fmt(summary.monthly_run_rate)}</span>
+        <span className="sub-hero-value ph-mask" data-ph-mask="">
+          {fmt(summary.monthly_run_rate)}
+        </span>
         <span className="sub-hero-label">monthly run-rate</span>
       </div>
       <div className="sub-hero-item">
@@ -202,11 +204,15 @@ function SubscriptionHero({ summary }: { summary: SubscriptionSummary }) {
         <span className="sub-hero-label">active subscriptions</span>
       </div>
       <div className="sub-hero-item">
-        <span className="sub-hero-value">{fmt(summary.annual_run_rate)}</span>
+        <span className="sub-hero-value ph-mask" data-ph-mask="">
+          {fmt(summary.annual_run_rate)}
+        </span>
         <span className="sub-hero-label">annual run-rate</span>
       </div>
       <div className="sub-hero-item">
-        <span className="sub-hero-value">{fmt(summary.latest_month_total)}</span>
+        <span className="sub-hero-value ph-mask" data-ph-mask="">
+          {fmt(summary.latest_month_total)}
+        </span>
         <span className="sub-hero-label">{latestMonthHeroLabel(summary)}</span>
       </div>
     </section>
@@ -253,7 +259,7 @@ function SubscriptionRow({
             <span className="sub-row-name">{item.merchant}</span>
             <span className="sub-row-meta">{rowMetaLabel(item)}</span>
           </span>
-          <span className="sub-row-amount">
+          <span className="sub-row-amount ph-mask" data-ph-mask="">
             {fmt(item.amount)}
             {cadenceUnit(item)}
           </span>
@@ -280,7 +286,7 @@ function SubscriptionRow({
 
       {expanded && (
         <div className="sub-row-detail">
-          <div className="sub-detail-meta">
+          <div className="sub-detail-meta ph-mask" data-ph-mask="">
             <span>Total paid {fmt(totalSpent(item))}</span>
             <span>{fmt(annualCost(item))}/yr run-rate</span>
             <span>{paymentStateLabel(item)}</span>
@@ -288,7 +294,7 @@ function SubscriptionRow({
           <div className="sub-charge-list">
             {recentCharges.length === 0 && <span>No charge history available.</span>}
             {recentCharges.map((charge) => (
-              <span key={`${charge.date}-${charge.amount}`}>
+              <span key={`${charge.date}-${charge.amount}`} className="ph-mask" data-ph-mask="">
                 {shortDate(charge.date)} {fmt(charge.amount)}
               </span>
             ))}
@@ -413,7 +419,7 @@ export function CancelPanel({
           </button>
         </header>
 
-        <p className="cancel-panel-meta">
+        <p className="cancel-panel-meta ph-mask" data-ph-mask="">
           {item.merchant} · {fmt(item.amount)}
           {cadenceUnit(item)} · last charged {shortDate(item.last_charge_date)}
         </p>

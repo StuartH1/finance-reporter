@@ -65,7 +65,11 @@ function InsightsPanel() {
 
       <div className="insights-list">
         {visible.map((item) => (
-          <article key={`${view}-${item.id}-${item.template_key}`} className="insight-item">
+          <article
+            key={`${view}-${item.id}-${item.template_key}`}
+            className="insight-item ph-mask"
+            data-ph-mask=""
+          >
             <div className="insight-title-row">
               <h3>{item.title}</h3>
               <span className="insight-confidence">Confidence {pct(item.confidence)}</span>

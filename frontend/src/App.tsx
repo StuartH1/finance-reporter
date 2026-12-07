@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Moon, Sun } from 'lucide-react'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { BrowserRouter, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { AnalyticsPageview } from './analytics/AnalyticsProvider'
 import { clearDemoSession, seedDemoSession } from './api/client'
 import { type AppNavItem, getNavGroups, getNavItems } from './appNavigation'
 import { AuthProvider, useAuth } from './auth/AuthProvider'
@@ -466,6 +467,7 @@ function AppShell() {
 function App() {
   return (
     <BrowserRouter>
+      <AnalyticsPageview />
       <AuthProvider>
         <GuestFeatureProvider>
           <AppShell />

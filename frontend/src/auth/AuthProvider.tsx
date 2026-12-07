@@ -7,6 +7,7 @@ import {
   useMemo,
   useState,
 } from 'react'
+import { identifyUser, localDistinctId, resetAnalytics } from '../analytics/posthog'
 import { setAccessTokenProvider } from '../api/client'
 import {
   type AuthClaims,
@@ -52,6 +53,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => setAccessTokenProvider(null)
   }, [])
 
+  useEffect(() => {
+    if (claims?.sub) {
+      identifyUser(claims.sub, { email: claims.email, authMode: 'cognito' })
+      return
+    }
+    if (!isCognitoConfigured()) {
+      identifyUser(localDistinctId(), { authMode: 'local' })
+    }
+  }, [claims])
+
   const signIn = useCallback(async (returnPath?: string) => {
     setError(null)
     try {
@@ -64,6 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const signOut = useCallback(() => {
+    resetAnalytics()
     clearTokens()
     setClaims(null)
     setStatus(isCognitoConfigured() ? 'signed-out' : 'not-configured')

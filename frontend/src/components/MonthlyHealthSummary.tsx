@@ -47,12 +47,14 @@ export default function MonthlyHealthSummary({
     <section className="monthly-health-summary" aria-labelledby="monthly-health-title">
       <div className="monthly-health-main">
         <span className="badge badge--accent monthly-health-status">{healthTone(latest)}</span>
-        <h2 id="monthly-health-title">
+        <h2 id="monthly-health-title" className="ph-mask" data-ph-mask="">
           {latest
             ? `${latest.month_str} ended ${formatSignedMoney(latest.net)}`
             : 'Your monthly checkup is ready'}
         </h2>
-        <p>{spendingMovement(latest, previous)}</p>
+        <p className="ph-mask" data-ph-mask="">
+          {spendingMovement(latest, previous)}
+        </p>
       </div>
     </section>
   )

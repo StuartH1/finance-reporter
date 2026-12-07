@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
+import { captureEvent } from '../analytics/posthog'
 import {
   createGoal,
   getGoals,
@@ -166,7 +167,14 @@ function GoalBudgetPlanner() {
         status: goalStatus,
       }
       if (editingGoalId) return updateGoal(editingGoalId, payload)
-      return createGoal(payload)
+      const saved = await createGoal(payload)
+      captureEvent('goal_created', {
+        category: payload.category,
+        priority: payload.priority,
+        has_target_date: Boolean(payload.target_date),
+        status: payload.status,
+      })
+      return saved
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.goals.list })
@@ -361,10 +369,12 @@ function GoalBudgetPlanner() {
                 <tr key={goal.id}>
                   <td>{goal.name}</td>
                   <td>{goal.category}</td>
-                  <td className="u-text-right">
+                  <td className="u-text-right ph-mask" data-ph-mask="">
                     {goalProgressPct(goal).toFixed(1)}% ({fmtMoney(goal.contributed_amount)})
                   </td>
-                  <td className="u-text-right">{fmtMoney(goal.remaining_amount)}</td>
+                  <td className="u-text-right ph-mask" data-ph-mask="">
+                    {fmtMoney(goal.remaining_amount)}
+                  </td>
                   <td className="u-text-right">{goal.priority}</td>
                   <td>{goal.status}</td>
                   <td className="u-text-right">
@@ -515,26 +525,34 @@ function GoalBudgetPlanner() {
             <div className="metrics-row">
               <div className="metric">
                 <div className="label">Needs</div>
-                <div className="value">{fmtMoney(draftPlan.needs)}</div>
+                <div className="value ph-mask" data-ph-mask="">
+                  {fmtMoney(draftPlan.needs)}
+                </div>
               </div>
               <div className="metric">
                 <div className="label">Goals</div>
-                <div className="value">{fmtMoney(draftPlan.goals)}</div>
+                <div className="value ph-mask" data-ph-mask="">
+                  {fmtMoney(draftPlan.goals)}
+                </div>
               </div>
               <div className="metric">
                 <div className="label">Discretionary</div>
-                <div className="value">{fmtMoney(draftPlan.discretionary)}</div>
+                <div className="value ph-mask" data-ph-mask="">
+                  {fmtMoney(draftPlan.discretionary)}
+                </div>
               </div>
               <div className="metric">
                 <div className="label">Safety Buffer Reserved</div>
-                <div className="value">{fmtMoney(draftPlan.safety_buffer_reserved)}</div>
+                <div className="value ph-mask" data-ph-mask="">
+                  {fmtMoney(draftPlan.safety_buffer_reserved)}
+                </div>
               </div>
             </div>
 
             <div className="budget-guide u-mb-goal">
               <p className="budget-guide-title">What Changed</p>
               {recommendedPlan.what_changed.map((line) => (
-                <p key={line} className="budget-guide-step">
+                <p key={line} className="budget-guide-step ph-mask" data-ph-mask="">
                   {line}
                 </p>
               ))}
@@ -582,9 +600,10 @@ function GoalBudgetPlanner() {
 
             <p
               className={
-                'budget-hint ' +
+                'budget-hint ph-mask ' +
                 (Math.abs(draftTotal - draftPlan.paycheck_amount) < 0.01 ? '' : 'form-error')
               }
+              data-ph-mask=""
             >
               Draft total: {fmtMoney(draftTotal)} of {fmtMoney(draftPlan.paycheck_amount)} paycheck
             </p>
