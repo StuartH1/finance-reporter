@@ -17,6 +17,7 @@
     "@fontsource-variable/sora": "^5.2.8",
     "@tanstack/react-query": "^5.91.3",
     "lucide-react": "^1.14.0",
+    "posthog-js": "^1.457.11",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-markdown": "^10.1.0",

@@ -4,7 +4,11 @@ import '@fontsource-variable/sora'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
+import { AnalyticsProvider } from './analytics/AnalyticsProvider'
+import { initPostHog } from './analytics/posthog'
 import './styles/index.css'
+
+initPostHog()
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -23,8 +27,10 @@ if (!rootElement) {
 
 createRoot(rootElement).render(
   <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <App />
-    </QueryClientProvider>
+    <AnalyticsProvider>
+      <QueryClientProvider client={queryClient}>
+        <App />
+      </QueryClientProvider>
+    </AnalyticsProvider>
   </StrictMode>,
 )

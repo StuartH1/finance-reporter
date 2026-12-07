@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { captureEvent } from '../analytics/posthog'
 import { getLedger, getMonthlyPnl } from '../api/client'
 import { queryKeys } from '../api/queryKeys'
 import DashboardActionQueue from '../components/DashboardActionQueue'
@@ -8,6 +9,7 @@ import DashboardCommandHeader from '../components/DashboardCommandHeader'
 import DashboardKpis from '../components/DashboardKpis'
 import ExperiencePreview from '../components/ExperiencePreview'
 import MonthlyHealthSummary from '../components/MonthlyHealthSummary'
+import NewDashboardWidget from '../components/NewDashboardWidget'
 import PnlTable from '../components/PnlTable'
 import TransactionList from '../components/TransactionList'
 import { type DashboardReport, normalizeDashboardReport } from './dashboardReportState'
@@ -44,6 +46,14 @@ function Dashboard({
   })
 
   const hasTransactions = (ledgerData?.count ?? 0) > 0
+  const lastReported = useRef<string | null>(null)
+
+  useEffect(() => {
+    if (!hasTransactions) return
+    if (lastReported.current === activeReport) return
+    lastReported.current = activeReport
+    captureEvent('report_viewed', { report: activeReport })
+  }, [activeReport, hasTransactions])
 
   useEffect(() => {
     const normalized = normalizeDashboardReport(searchParams.get('report'))
@@ -88,6 +98,7 @@ function Dashboard({
             monthlyData={monthlyData}
             onUploadStatements={onUploadStatements}
           />
+          <NewDashboardWidget />
 
           <main className="dashboard-monthly-layout">
             <MonthlyHealthSummary monthlyData={monthlyData} />

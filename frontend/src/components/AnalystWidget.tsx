@@ -156,7 +156,7 @@ export default function AnalystWidget() {
         </div>
       </header>
 
-      <div className="analyst-messages" ref={listRef}>
+      <div className="analyst-messages ph-mask" data-ph-mask="" ref={listRef}>
         {messages.length === 0 && (
           <div className="analyst-message assistant">
             {getDemoMode()

@@ -5,6 +5,7 @@ from datetime import date, datetime
 
 from fastapi import APIRouter, Cookie, Query, Request
 
+from analytics import capture_event, distinct_id_from_request
 from routers.upload import get_session_ledger
 from schemas import (
     BudgetListResponse,
@@ -68,9 +69,14 @@ def get_budget():
 
 
 @router.put("/budget", response_model=BudgetUpdateResponse)
-def update_budget(data: BudgetUpdate):
+def update_budget(data: BudgetUpdate, request: Request):
     """Update monthly budget targets."""
     save_budget(data.budget)
+    capture_event(
+        "budget_saved",
+        distinct_id=distinct_id_from_request(request),
+        properties={"category_count": len(data.budget)},
+    )
     return {"status": "saved", "categories": len(data.budget)}
 
 

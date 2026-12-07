@@ -55,7 +55,9 @@ function DashboardKpis({ monthlyData }: { monthlyData?: MonthlyPnlResponse | und
         return (
           <div key={card.key} className="kpi-stat">
             <span className="kpi-stat-label">{card.label}</span>
-            <span className="kpi-stat-value">{fmt(card.value)}</span>
+            <span className="kpi-stat-value ph-mask" data-ph-mask="">
+              {fmt(card.value)}
+            </span>
             <span className={`kpi-stat-delta ${positive ? 'pos' : 'neg'}`}>
               {positive ? '+' : ''}
               {Math.abs(card.delta).toFixed(1)}%<span> vs last month</span>

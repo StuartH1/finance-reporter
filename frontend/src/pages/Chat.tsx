@@ -124,7 +124,7 @@ function Chat() {
         )}
       </div>
 
-      <div className="chat-messages" ref={scrollerRef}>
+      <div className="chat-messages ph-mask" data-ph-mask="" ref={scrollerRef}>
         {messages.length === 0 && (
           <>
             <div className="chat-message assistant">
