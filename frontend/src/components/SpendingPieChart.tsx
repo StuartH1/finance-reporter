@@ -157,7 +157,9 @@ function SpendingTooltip({ active, payload }: SpendingTooltipProps) {
         />
         <span>{category}</span>
       </div>
-      <div className="spending-chart-tooltip-value">{fmt(value)}</div>
+      <div className="spending-chart-tooltip-value ph-mask" data-ph-mask="">
+        {fmt(value)}
+      </div>
       <div className="spending-chart-tooltip-meta">{pct(share)} of spending</div>
     </div>
   )
@@ -271,7 +273,7 @@ function SpendingPieChart({ showBreakdownTable = true, year }: SpendingPieChartP
           <div className="spending-summary-chip primary">
             <span className="spending-summary-label">Top category</span>
             <span className="spending-summary-value">{topCategory.category}</span>
-            <span className="spending-summary-detail">
+            <span className="spending-summary-detail ph-mask" data-ph-mask="">
               {fmt(topCategory.total)} / {pct(topCategory.share)} of spend
             </span>
           </div>
@@ -296,7 +298,7 @@ function SpendingPieChart({ showBreakdownTable = true, year }: SpendingPieChartP
               className="spending-profile-chart-shell"
               style={{ minHeight: chartHeight }}
               role="img"
-              aria-label={`Spending donut chart. Total spending ${fmt(total)}. Top category ${topCategory.category} at ${Math.round(topCategory.share * 100)} percent.`}
+              aria-label={`Spending donut chart. Top category ${topCategory.category} at ${Math.round(topCategory.share * 100)} percent.`}
             >
               <ResponsiveContainer width="100%" height={chartHeight}>
                 <PieChart margin={chartMargin} accessibilityLayer={false}>
@@ -333,7 +335,9 @@ function SpendingPieChart({ showBreakdownTable = true, year }: SpendingPieChartP
               </ResponsiveContainer>
               <div className="spending-donut-center" aria-hidden="true">
                 <p className="spending-donut-center-kicker">Total Spend</p>
-                <p className="spending-donut-center-total">{fmt(total)}</p>
+                <p className="spending-donut-center-total ph-mask" data-ph-mask="">
+                  {fmt(total)}
+                </p>
                 <p className="spending-donut-center-top">
                   {topCategory.category} {pct(topCategory.share)}
                 </p>
@@ -353,7 +357,7 @@ function SpendingPieChart({ showBreakdownTable = true, year }: SpendingPieChartP
                     onMouseLeave={() => setActiveCategory(null)}
                     onFocus={() => setActiveCategory(item.category)}
                     onBlur={() => setActiveCategory(null)}
-                    aria-label={`${item.category}, ${pct(item.share)}, ${fmt(item.total)}`}
+                    aria-label={`${item.category}, ${pct(item.share)} of spending`}
                   >
                     <span
                       className="spending-legend-share"
@@ -369,7 +373,9 @@ function SpendingPieChart({ showBreakdownTable = true, year }: SpendingPieChartP
                       aria-hidden="true"
                     />
                     <span className="spending-legend-name">{item.category}</span>
-                    <span className="spending-legend-metric">{fmt(item.total)}</span>
+                    <span className="spending-legend-metric ph-mask" data-ph-mask="">
+                      {fmt(item.total)}
+                    </span>
                     <span className="spending-legend-percent">{pct(item.share)}</span>
                   </button>
                 </li>
@@ -383,7 +389,9 @@ function SpendingPieChart({ showBreakdownTable = true, year }: SpendingPieChartP
               <div className="spending-other-breakdown-heading">
                 <p className="spending-other-breakdown-title">
                   Other includes{' '}
-                  <span className="spending-other-breakdown-total">{fmt(otherTotal)}</span>
+                  <span className="spending-other-breakdown-total ph-mask" data-ph-mask="">
+                    {fmt(otherTotal)}
+                  </span>
                 </p>
                 <span className="spending-other-breakdown-count">
                   {rolledCategoryCount} grouped
@@ -394,7 +402,9 @@ function SpendingPieChart({ showBreakdownTable = true, year }: SpendingPieChartP
                   <li key={item.category} className="spending-other-breakdown-item">
                     <span className="spending-other-breakdown-name">{item.category}</span>
                     <span className="spending-other-breakdown-metrics">
-                      <span className="spending-other-breakdown-value">{fmt(item.total)}</span>
+                      <span className="spending-other-breakdown-value ph-mask" data-ph-mask="">
+                        {fmt(item.total)}
+                      </span>
                       <span className="spending-other-breakdown-percent">{item.percent}</span>
                     </span>
                   </li>
@@ -422,9 +432,16 @@ function SpendingPieChart({ showBreakdownTable = true, year }: SpendingPieChartP
               {categories.map((c) => (
                 <tr key={c.category}>
                   <td>{c.category}</td>
-                  <td className="amount positive">{fmt(c.income)}</td>
-                  <td className="amount negative">{fmt(c.expenses)}</td>
-                  <td className={`amount ${c.net >= 0 ? 'positive' : 'negative'}`}>
+                  <td className="amount positive ph-mask" data-ph-mask="">
+                    {fmt(c.income)}
+                  </td>
+                  <td className="amount negative ph-mask" data-ph-mask="">
+                    {fmt(c.expenses)}
+                  </td>
+                  <td
+                    className={`amount ph-mask ${c.net >= 0 ? 'positive' : 'negative'}`}
+                    data-ph-mask=""
+                  >
                     {c.net >= 0 ? '' : '-'}
                     {fmt(c.net)}
                   </td>

@@ -10,6 +10,7 @@ import pandas as pd
 import pdfplumber
 from fastapi import APIRouter, Cookie, File, HTTPException, Request, Response, UploadFile
 
+from analytics import capture_event, distinct_id_from_request
 from schemas import UploadResponse
 from sdk import (
     TRANSFER_CATEGORIES,
@@ -336,6 +337,19 @@ async def upload_files(
     combined = get_session_ledger(sid, request)
     pnl_rows = combined[~combined["category"].isin(TRANSFER_CATEGORIES)]
     transfer_rows = combined[combined["category"].isin(TRANSFER_CATEGORIES)]
+
+    capture_event(
+        "statement_processed",
+        distinct_id=distinct_id_from_request(request),
+        properties={
+            "file_count": len(files),
+            "csv_count": sum(1 for item in files if (item.filename or "").lower().endswith(".csv")),
+            "pdf_count": sum(1 for item in files if (item.filename or "").lower().endswith(".pdf")),
+            "success_count": sum(1 for item in results if item["status"] == "ok"),
+            "failed_count": sum(1 for item in results if item["status"] == "error"),
+            "transaction_count": len(combined),
+        },
+    )
 
     return {
         "files": results,

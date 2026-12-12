@@ -1,6 +1,8 @@
 """PnL Reporter — FastAPI entry point."""
 
 import os
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException
@@ -8,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from analytics import shutdown_posthog
 from auth import get_current_user
 from routers import (
     actions,
@@ -26,7 +29,14 @@ from routers import (
 )
 from schemas import HealthResponse
 
-app = FastAPI(title="PnL Reporter API", version="1.0.0")
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    yield
+    shutdown_posthog()
+
+
+app = FastAPI(title="PnL Reporter API", version="1.0.0", lifespan=lifespan)
 protected_route_dependencies = [Depends(get_current_user)]
 
 

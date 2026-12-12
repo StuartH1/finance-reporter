@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { captureEvent } from '../analytics/posthog'
 import { getBudget, getBudgetVsActual, getLedger, getMonthlyPnl, updateBudget } from '../api/client'
 import { queryKeys } from '../api/queryKeys'
 import type { BudgetItem } from '../api/types'
@@ -331,7 +332,8 @@ function BudgetEditor({ selectedMonthKey, onSelectedMonthKeyChange }: BudgetEdit
 
   const saveMutation = useMutation({
     mutationFn: (budget: Record<string, number>) => updateBudget(budget),
-    onSuccess: () => {
+    onSuccess: (_data, budget) => {
+      captureEvent('budget_saved', { category_count: Object.keys(budget).length })
       queryClient.invalidateQueries({ queryKey: ['budget'] })
       setSaved(true)
     },
@@ -656,21 +658,30 @@ function BudgetEditor({ selectedMonthKey, onSelectedMonthKeyChange }: BudgetEdit
       <div className="metrics-row">
         <div className="metric">
           <div className="label">Total Monthly Budget</div>
-          <div className="value">{fmt(currentBudgetTotal)}</div>
+          <div className="value ph-mask" data-ph-mask="">
+            {fmt(currentBudgetTotal)}
+          </div>
         </div>
         <div className="metric">
           <div className="label">Recommended Total</div>
-          <div className="value">{fmt(recommendedBudgetTotal)}</div>
+          <div className="value ph-mask" data-ph-mask="">
+            {fmt(recommendedBudgetTotal)}
+          </div>
         </div>
         <div className="metric">
           <div className="label">
             Monthly Income ({selectedMonthKey ? monthLabelFromKey(selectedMonthKey) : 'selected'})
           </div>
-          <div className="value">{fmt(selectedMonthIncome)}</div>
+          <div className="value ph-mask" data-ph-mask="">
+            {fmt(selectedMonthIncome)}
+          </div>
         </div>
         <div className="metric">
           <div className="label">Net After Spending</div>
-          <div className={`value ${netAfterSpending >= 0 ? 'positive' : 'negative'}`}>
+          <div
+            className={`value ph-mask ${netAfterSpending >= 0 ? 'positive' : 'negative'}`}
+            data-ph-mask=""
+          >
             {formatSignedMoney(netAfterSpending)}
           </div>
         </div>
@@ -678,7 +689,10 @@ function BudgetEditor({ selectedMonthKey, onSelectedMonthKeyChange }: BudgetEdit
           <div className="label">
             Spent ({selectedMonthKey ? monthLabelFromKey(selectedMonthKey) : 'selected'})
           </div>
-          <div className={`value ${selectedMonthSpent > currentBudgetTotal ? 'negative' : ''}`}>
+          <div
+            className={`value ph-mask ${selectedMonthSpent > currentBudgetTotal ? 'negative' : ''}`}
+            data-ph-mask=""
+          >
             {fmt(selectedMonthSpent)}
           </div>
         </div>
@@ -687,7 +701,10 @@ function BudgetEditor({ selectedMonthKey, onSelectedMonthKeyChange }: BudgetEdit
             Over/Under Budget ({selectedMonthKey ? monthLabelFromKey(selectedMonthKey) : 'selected'}
             )
           </div>
-          <div className={`value ${selectedMonthRemaining >= 0 ? 'positive' : 'negative'}`}>
+          <div
+            className={`value ph-mask ${selectedMonthRemaining >= 0 ? 'positive' : 'negative'}`}
+            data-ph-mask=""
+          >
             {formatSignedMoney(selectedMonthRemaining)}
           </div>
         </div>
@@ -717,9 +734,17 @@ function BudgetEditor({ selectedMonthKey, onSelectedMonthKeyChange }: BudgetEdit
             >
               Fill Empty With Examples
             </button>
-            {suggestionStatus && <span className="budget-hint">{suggestionStatus}</span>}
+            {suggestionStatus && (
+              <span className="budget-hint ph-mask" data-ph-mask="">
+                {suggestionStatus}
+              </span>
+            )}
           </div>
-          {budgetSummaryLine && <p className="budget-summary-line">{budgetSummaryLine}</p>}
+          {budgetSummaryLine && (
+            <p className="budget-summary-line ph-mask" data-ph-mask="">
+              {budgetSummaryLine}
+            </p>
+          )}
           <table>
             <thead>
               <tr>
@@ -750,7 +775,9 @@ function BudgetEditor({ selectedMonthKey, onSelectedMonthKeyChange }: BudgetEdit
                       {recommended ? (
                         <>
                           <div className="suggested-cell">
-                            <span className="amount">{fmt(recommended)}</span>
+                            <span className="amount ph-mask" data-ph-mask="">
+                              {fmt(recommended)}
+                            </span>
                             <button
                               type="button"
                               className="ghost-button"
@@ -759,7 +786,7 @@ function BudgetEditor({ selectedMonthKey, onSelectedMonthKeyChange }: BudgetEdit
                               Use
                             </button>
                           </div>
-                          <div className="budget-hint u-text-right">
+                          <div className="budget-hint u-text-right ph-mask" data-ph-mask="">
                             {monthSpent && averageSpent
                               ? `Blended: ${monthLabelFromKey(selectedMonthKey ?? '')} ${fmt(monthSpent)} + avg/month ${fmt(averageSpent)}`
                               : monthSpent

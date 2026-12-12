@@ -206,8 +206,13 @@ function TransactionList({
               {visible.map((t) => (
                 <tr key={t.id}>
                   <td className="u-nowrap">{t.date}</td>
-                  <td>{t.description}</td>
-                  <td className={`amount ${t.amount >= 0 ? 'positive' : 'negative'}`}>
+                  <td className="ph-mask" data-ph-mask="">
+                    {t.description}
+                  </td>
+                  <td
+                    className={`amount ph-mask ${t.amount >= 0 ? 'positive' : 'negative'}`}
+                    data-ph-mask=""
+                  >
                     {t.amount < 0 ? '-' : ''}
                     {fmt(t.amount)}
                   </td>
@@ -227,7 +232,9 @@ function TransactionList({
                       <small className="budget-hint">Session only — refresh clears edits</small>
                     )}
                   </td>
-                  <td className="col-source u-muted-source">{t.source_file}</td>
+                  <td className="col-source u-muted-source ph-mask" data-ph-mask="">
+                    {t.source_file}
+                  </td>
                 </tr>
               ))}
             </tbody>

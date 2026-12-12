@@ -136,8 +136,12 @@ function KpiStrip({
       {kpis.map((kpi) => (
         <article className="cashflow-kpi" key={kpi.label}>
           <span>{kpi.label}</span>
-          <strong>{kpi.value}</strong>
-          <small>{kpi.delta}</small>
+          <strong className="ph-mask" data-ph-mask="">
+            {kpi.value}
+          </strong>
+          <small className="ph-mask" data-ph-mask="">
+            {kpi.delta}
+          </small>
         </article>
       ))}
     </section>
@@ -218,7 +222,9 @@ function CashFlowWaterfall({ data }: { data?: CashFlowResponse | undefined }) {
                 style={{ width: `${Math.max(4, (bar.value / max) * 100)}%` }}
               />
             </div>
-            <strong>{formatCurrency(bar.value)}</strong>
+            <strong className="ph-mask" data-ph-mask="">
+              {formatCurrency(bar.value)}
+            </strong>
           </div>
         ))}
       </div>
@@ -284,10 +290,12 @@ function WhereCashWentTable({
                         {group.label}
                       </button>
                     </td>
-                    <td className="amount negative">{formatCurrency(group.amount)}</td>
+                    <td className="amount negative ph-mask" data-ph-mask="">
+                      {formatCurrency(group.amount)}
+                    </td>
                     <td className="u-text-right">{formatPercent(pct)}</td>
                     <td className="u-text-right">{group.transactions.toLocaleString()}</td>
-                    <td className="u-text-right">
+                    <td className="u-text-right ph-mask" data-ph-mask="">
                       {previous ? formatDelta(group.amount - previousAmount) : 'No comparison'}
                     </td>
                   </tr>
@@ -334,7 +342,9 @@ function SelectedSegmentPanel({
       <div className="cashflow-selected-grid">
         <p>
           <span>Amount</span>
-          <strong>{formatCurrency(amount)}</strong>
+          <strong className="ph-mask" data-ph-mask="">
+            {formatCurrency(amount)}
+          </strong>
         </p>
         <p>
           <span>Outflows</span>
@@ -347,7 +357,9 @@ function SelectedSegmentPanel({
         <p>
           <span>Previous</span>
           <strong>
-            {previousGroup ? formatDelta(amount - previousGroup.amount) : 'No comparison'}
+            <span className="ph-mask" data-ph-mask="">
+              {previousGroup ? formatDelta(amount - previousGroup.amount) : 'No comparison'}
+            </span>
           </strong>
         </p>
       </div>
@@ -381,7 +393,9 @@ function RecurringChargesModule({ subscriptions }: { subscriptions: Subscription
                 <span>{item.next_due_date}</span>
               </div>
               <div>
-                <strong>{formatCurrency(item.expected_amount ?? item.amount)}</strong>
+                <strong className="ph-mask" data-ph-mask="">
+                  {formatCurrency(item.expected_amount ?? item.amount)}
+                </strong>
                 <span className="badge badge--neutral cashflow-badge">
                   {item.payment_state ?? item.status_group ?? 'active'}
                 </span>

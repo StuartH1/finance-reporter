@@ -76,15 +76,22 @@ function PnlTable({ monthlyData, onActiveYearChange }: PnlTableProps) {
               <div className="metrics-row flush">
                 <div className="metric">
                   <div className="label">Income</div>
-                  <div className="value positive">{fmt(selectedYearly.income)}</div>
+                  <div className="value positive ph-mask" data-ph-mask="">
+                    {fmt(selectedYearly.income)}
+                  </div>
                 </div>
                 <div className="metric">
                   <div className="label">Expenses</div>
-                  <div className="value negative">{fmt(selectedYearly.expenses)}</div>
+                  <div className="value negative ph-mask" data-ph-mask="">
+                    {fmt(selectedYearly.expenses)}
+                  </div>
                 </div>
                 <div className="metric">
                   <div className="label">Net</div>
-                  <div className={`value ${selectedYearly.net >= 0 ? 'positive' : 'negative'}`}>
+                  <div
+                    className={`value ph-mask ${selectedYearly.net >= 0 ? 'positive' : 'negative'}`}
+                    data-ph-mask=""
+                  >
                     {selectedYearly.net >= 0 ? '' : '-'}
                     {fmt(selectedYearly.net)}
                   </div>
@@ -117,9 +124,16 @@ function PnlTable({ monthlyData, onActiveYearChange }: PnlTableProps) {
               {monthlyForYear.map((m) => (
                 <tr key={m.month_str}>
                   <td>{m.month_str}</td>
-                  <td className="amount positive">{fmt(m.income)}</td>
-                  <td className="amount negative">{fmt(m.expenses)}</td>
-                  <td className={`amount ${m.net >= 0 ? 'positive' : 'negative'}`}>
+                  <td className="amount positive ph-mask" data-ph-mask="">
+                    {fmt(m.income)}
+                  </td>
+                  <td className="amount negative ph-mask" data-ph-mask="">
+                    {fmt(m.expenses)}
+                  </td>
+                  <td
+                    className={`amount ph-mask ${m.net >= 0 ? 'positive' : 'negative'}`}
+                    data-ph-mask=""
+                  >
                     {m.net >= 0 ? '' : '-'}
                     {fmt(m.net)}
                   </td>

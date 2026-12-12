@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { X } from 'lucide-react'
 import { type DragEvent, useCallback, useEffect, useRef, useState } from 'react'
+import { captureEvent } from '../analytics/posthog'
 import { uploadFiles } from '../api/client'
 import type { FileResult, UploadResponse } from '../api/types'
 import { useGuestFeature } from '../guest/GuestFeatureProvider'
@@ -21,7 +22,9 @@ export function UploadResultList({ files }: { files: FileResult[] }) {
     <div className="upload-results-list">
       {files.map((file) => (
         <div key={file.file} className={`upload-result ${file.status}`}>
-          <span>{file.file}</span>
+          <span className="ph-mask" data-ph-mask="">
+            {file.file}
+          </span>
           <span>{uploadFileStatusText(file)}</span>
         </div>
       ))}
@@ -59,7 +62,17 @@ function FileUploader({ openRequest = 0 }: FileUploaderProps) {
 
   const uploadMutation = useMutation({
     mutationFn: (files: FileList | File[]) => uploadFiles(files),
-    onSuccess: () => {
+    onSuccess: (result, files) => {
+      const selected = Array.from(files)
+      const extension = (name: string) => name.split('.').pop()?.toLowerCase() ?? ''
+      captureEvent('statement_uploaded', {
+        file_count: selected.length,
+        csv_count: selected.filter((file) => extension(file.name) === 'csv').length,
+        pdf_count: selected.filter((file) => extension(file.name) === 'pdf').length,
+        success_count: result.files.filter((file) => file.status === 'ok').length,
+        failed_count: result.files.filter((file) => file.status === 'error').length,
+        transaction_count: result.total_transactions,
+      })
       queryClient.invalidateQueries()
       setIsExpanded(false)
     },

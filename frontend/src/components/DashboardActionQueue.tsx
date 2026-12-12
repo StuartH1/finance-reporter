@@ -37,12 +37,14 @@ export default function DashboardActionQueue() {
             <div className="dashboard-primary-action-copy">
               <span>Top Action</span>
               <h3>{topAction.title}</h3>
-              <p>{topAction.rationale}</p>
+              <p className="ph-mask" data-ph-mask="">
+                {topAction.rationale}
+              </p>
             </div>
             <div className="dashboard-primary-action-evidence">
               <div>
                 <span>Impact</span>
-                <strong>
+                <strong className="ph-mask" data-ph-mask="">
                   {topAction.impact_estimate || `${formatMoney(topAction.impact_monthly)}/mo`}
                 </strong>
               </div>
@@ -65,7 +67,9 @@ export default function DashboardActionQueue() {
                 return (
                   <li key={action.action_id} className="dashboard-secondary-action-row">
                     <span>{action.title}</span>
-                    <strong>{formatMoney(action.impact_monthly)}/mo</strong>
+                    <strong className="ph-mask" data-ph-mask="">
+                      {formatMoney(action.impact_monthly)}/mo
+                    </strong>
                     {secondaryRoute && (
                       <button
                         type="button"

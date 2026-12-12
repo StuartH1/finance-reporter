@@ -78,7 +78,7 @@ function MoneyInput({
   }
 
   return (
-    <span className="money-input">
+    <span className="money-input ph-mask" data-ph-mask="">
       <span className="money-input-prefix" aria-hidden="true">
         $
       </span>
