@@ -7,12 +7,14 @@ and a daily cap; see routers.model_limits.
 """
 
 import os
+import uuid
 
 import anthropic
 import pandas as pd
 from fastapi import APIRouter, Cookie, Header, HTTPException, Request, Response
 
 from auth import get_auth_settings
+from posthog_client import llm_client, llm_trace_kwargs, posthog_client
 from routers.model_limits import consume_rate_limit
 from routers.upload import ensure_session_id, get_session_ledger
 from schemas import AnalystChatRequest, AnalystChatResponse
@@ -256,7 +258,9 @@ def _demo_ledger_csv_to_prompt_csv(demo_ledger_csv: str) -> str:
     return _ledger_to_csv(df)
 
 
-def _call_analyst_model(req: AnalystChatRequest, ledger_csv: str) -> AnalystChatResponse:
+def _call_analyst_model(
+    req: AnalystChatRequest, ledger_csv: str, session_id: str | None = None
+) -> AnalystChatResponse:
     api_key = os.getenv("ANTHROPIC_API_KEY")
     if not api_key:
         raise HTTPException(status_code=500, detail="ANTHROPIC_API_KEY not configured.")
@@ -264,7 +268,8 @@ def _call_analyst_model(req: AnalystChatRequest, ledger_csv: str) -> AnalystChat
     if not req.messages:
         raise HTTPException(status_code=400, detail="messages must not be empty.")
 
-    client = anthropic.Anthropic(api_key=api_key)
+    client = llm_client(api_key)
+    llm_kwargs = llm_trace_kwargs(str(uuid.uuid4()), session_id) if posthog_client else {}
 
     try:
         result = client.messages.create(
@@ -279,6 +284,7 @@ def _call_analyst_model(req: AnalystChatRequest, ledger_csv: str) -> AnalystChat
                 },
             ],
             messages=[{"role": m.role, "content": m.content} for m in req.messages],
+            **llm_kwargs,
         )
     except anthropic.RateLimitError as exc:
         raise HTTPException(status_code=503, detail="Upstream model rate limit.") from exc
@@ -291,12 +297,14 @@ def _call_analyst_model(req: AnalystChatRequest, ledger_csv: str) -> AnalystChat
     return AnalystChatResponse(content=text)
 
 
-def build_analyst_response(req: AnalystChatRequest, ledger: pd.DataFrame) -> AnalystChatResponse:
+def build_analyst_response(
+    req: AnalystChatRequest, ledger: pd.DataFrame, session_id: str | None = None
+) -> AnalystChatResponse:
     if req.demo_ledger_csv:
         ledger_csv = _demo_ledger_csv_to_prompt_csv(req.demo_ledger_csv)
     else:
         ledger_csv = _ledger_to_csv(ledger)
-    return _call_analyst_model(req, ledger_csv)
+    return _call_analyst_model(req, ledger_csv, session_id)
 
 
 @router.post("/analyst/chat", response_model=AnalystChatResponse)
@@ -318,4 +326,10 @@ def analyst_chat(
         )
 
     _check_rate_limit(sid)
-    return build_analyst_response(req, ledger)
+    analyst_response = build_analyst_response(req, ledger, sid)
+    if posthog_client:
+        posthog_client.capture(
+            "analyst_question_asked",
+            properties={"is_demo_ledger": bool(req.demo_ledger_csv)},
+        )
+    return analyst_response

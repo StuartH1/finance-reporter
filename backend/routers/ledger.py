@@ -8,6 +8,7 @@ from typing import Literal
 from fastapi import APIRouter, Cookie, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 
+from posthog_client import posthog_client
 from routers.upload import get_category_overrides, get_session_ledger
 from schemas import (
     CategoryUpdateRequest,
@@ -173,6 +174,17 @@ def export_transactions(
     extension = "xlsx" if format == "xlsx" else "csv"
     filename = f"transactions-{period or 'latest'}.{extension}"
 
+    if posthog_client:
+        posthog_client.capture(
+            "transactions_exported",
+            properties={
+                "export_format": extension,
+                "row_count": len(export_rows),
+                "granularity": granularity,
+                "has_filters": any([period, category, type, source_file, search]),
+            },
+        )
+
     if format == "csv":
         buffer = io.StringIO()
         export_rows.to_csv(buffer, index=False)
@@ -216,6 +228,11 @@ def update_transaction_category(
 
     overrides = get_category_overrides(session_id, request)
     overrides[transaction_id] = category
+    if posthog_client:
+        posthog_client.capture(
+            "transaction_category_changed",
+            properties={"new_category": category},
+        )
     return {"id": transaction_id, "category": category, "category_edited": True}
 
 

@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 
 from fastapi import APIRouter, Cookie, HTTPException, Request, Response
 
+from posthog_client import posthog_client
 from routers.upload import (
     ensure_session_id,
     get_session_ledger,
@@ -152,6 +153,18 @@ def create_goal(
     }
     _goal_store(sid).append(row)
 
+    if posthog_client:
+        posthog_client.capture(
+            "goal_created",
+            properties={
+                "goal_category": row["category"],
+                "target_amount": row["target_amount"],
+                "priority": row["priority"],
+                "status": row["status"],
+                "has_target_date": bool(row["target_date"]),
+            },
+        )
+
     goal = _progress_enriched_goal(row, get_session_ledger(sid, request))
     return {"status": "saved", "goal": goal}
 
@@ -244,6 +257,17 @@ def recommend_paycheck_plan(
     saved = _session_saved_plans.get(sid)
     what_changed = what_changed_lines(plan, saved)
 
+    if posthog_client:
+        posthog_client.capture(
+            "paycheck_plan_generated",
+            properties={
+                "allocation_mode": data.mode,
+                "paycheck_amount": data.paycheck_amount,
+                "goals_count": len(engine_goals),
+                "paychecks_per_month": data.paychecks_per_month,
+            },
+        )
+
     return {
         **plan,
         "fixed_obligations_total": fixed_total,
@@ -274,4 +298,13 @@ def save_custom_paycheck_plan(
         "saved_at": _utc_now_iso(),
     }
     _session_saved_plans[sid] = row
+    if posthog_client:
+        posthog_client.capture(
+            "paycheck_plan_saved",
+            properties={
+                "allocation_mode": row["allocation_mode"],
+                "paycheck_amount": row["paycheck_amount"],
+                "goal_allocations_count": len(row["goal_allocations"]),
+            },
+        )
     return {"status": "saved", "plan": row}

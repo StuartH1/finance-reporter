@@ -5,10 +5,12 @@ from __future__ import annotations
 import json
 import logging
 import os
+import uuid
 
 import anthropic
 from fastapi import APIRouter, Cookie, HTTPException, Query, Request
 
+from posthog_client import llm_client, llm_trace_kwargs, posthog_client
 from routers.upload import (
     get_session_ledger,
     get_subscription_preferences,
@@ -170,6 +172,14 @@ def update_subscription_preferences(
         ignored=update.ignored,
     )
     prefs = get_subscription_preferences(session_id, request).get(stream_id, {})
+    if posthog_client:
+        posthog_client.capture(
+            "subscription_preference_updated",
+            properties={
+                "essential": bool(prefs.get("essential", False)),
+                "ignored": bool(prefs.get("ignored", False)),
+            },
+        )
     return {
         "status": "ok",
         "stream_id": stream_id,
@@ -256,12 +266,14 @@ def _call_review_model(prompt: str) -> dict:
     if not api_key:
         raise HTTPException(status_code=500, detail="ANTHROPIC_API_KEY not configured.")
 
-    client = anthropic.Anthropic(api_key=api_key)
+    client = llm_client(api_key)
+    llm_kwargs = llm_trace_kwargs(str(uuid.uuid4())) if posthog_client else {}
     try:
         result = client.messages.create(
             model=REVIEW_MODEL_ID,
             max_tokens=REVIEW_MAX_TOKENS,
             messages=[{"role": "user", "content": prompt}],
+            **llm_kwargs,
         )
     except anthropic.RateLimitError as exc:
         raise HTTPException(status_code=503, detail="Upstream model rate limit.") from exc
@@ -314,6 +326,15 @@ def review_subscription(
     if coerced["reason"] == _REVIEW_FALLBACK_REASON:
         logger.warning("Subscription review fell back to review_needed for stream %s", stream_id)
     _review_cache[cache_key] = coerced
+    if posthog_client:
+        posthog_client.capture(
+            "subscription_reviewed",
+            properties={
+                "verdict": coerced["verdict"],
+                "is_new_recurring": bool(selected["is_new_recurring"]),
+                "price_increase": bool(selected["price_increase"]),
+            },
+        )
     return {**coerced, "stream_id": stream_id, "cached": False}
 
 

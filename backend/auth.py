@@ -7,7 +7,10 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import Annotated, Any
 
-from fastapi import Header, HTTPException, Request, status
+from fastapi import Depends, Header, HTTPException, Request, status
+from posthog import identify_context
+
+from posthog_client import posthog_client
 
 LOCAL_AUTH_MODES = {"disabled", "local", "off", "none"}
 PRODUCTION_ENVS = {"prod", "production"}
@@ -205,4 +208,37 @@ def get_current_user(
         auth_mode=settings.mode,
     )
     request.state.current_user = current_user
+    return current_user
+
+
+_posthog_identified_users: set[str] = set()
+
+
+async def identify_posthog_user(
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
+) -> CurrentUser:
+    """Bind the authenticated user to the PostHog request context.
+
+    This is async on purpose: sync dependencies run in a worker thread with a copy
+    of the context, so an identify there would not reach the route handler. The
+    PosthogASGIMiddleware opens the request context; here we identify it so every
+    event and exception captured during the request carries the user's stable id.
+    """
+    if posthog_client is None:
+        return current_user
+
+    try:
+        identify_context(current_user.user_id)
+
+        # Person properties (PII lives here, never on events); once per user per process.
+        if current_user.email and current_user.user_id not in _posthog_identified_users:
+            _posthog_identified_users.add(current_user.user_id)
+            posthog_client.set(
+                distinct_id=current_user.user_id,
+                properties={"email": current_user.email, "auth_mode": current_user.auth_mode},
+            )
+    except Exception:
+        # Analytics must never break authentication.
+        pass
+
     return current_user

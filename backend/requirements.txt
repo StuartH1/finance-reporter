@@ -7,3 +7,7 @@ pdfplumber>=0.11.4
 PyJWT[crypto]>=2.10.1
 anthropic>=0.41.0
 openpyxl>=3.1.0
+posthog>=8,<9
+opentelemetry-api
+opentelemetry-sdk
+opentelemetry-exporter-otlp

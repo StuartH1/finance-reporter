@@ -10,6 +10,8 @@ import pandas as pd
 import pdfplumber
 from fastapi import APIRouter, Cookie, File, HTTPException, Request, Response, UploadFile
 
+from posthog_client import posthog_client
+from posthog_logs import posthog_logger
 from schemas import UploadResponse
 from sdk import (
     TRANSFER_CATEGORIES,
@@ -336,6 +338,30 @@ async def upload_files(
     combined = get_session_ledger(sid, request)
     pnl_rows = combined[~combined["category"].isin(TRANSFER_CATEGORIES)]
     transfer_rows = combined[combined["category"].isin(TRANSFER_CATEGORIES)]
+
+    if posthog_client:
+        posthog_client.capture(
+            "statements_uploaded",
+            properties={
+                "files_count": len(files),
+                "files_parsed_count": len(staged_ledgers),
+                "files_failed_count": len(files) - len(staged_ledgers),
+                "pdf_files_count": sum(
+                    1 for f in files if (f.filename or "").lower().endswith(".pdf")
+                ),
+                "total_transactions": len(combined),
+                "transfer_transactions": len(transfer_rows),
+            },
+        )
+
+    posthog_logger.info(
+        "statements_upload_processed",
+        extra={
+            "files_count": len(files),
+            "files_parsed_count": len(staged_ledgers),
+            "total_transactions": len(combined),
+        },
+    )
 
     return {
         "files": results,

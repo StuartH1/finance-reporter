@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 
 from fastapi import APIRouter, Cookie, HTTPException, Request
 
+from posthog_client import posthog_client
 from routers.upload import get_action_state, get_session_ledger, get_subscription_preferences
 from schemas import (
     NextBestActionFeedbackRequest,
@@ -97,6 +98,15 @@ def submit_action_feedback(
 
     state.clear()
     state.update(merged)
+
+    if posthog_client:
+        posthog_client.capture(
+            "next_action_feedback_submitted",
+            properties={
+                "outcome": payload.outcome,
+                "snooze_days": payload.snooze_days,
+            },
+        )
 
     return {
         "status": "ok",
