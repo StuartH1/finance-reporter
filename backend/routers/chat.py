@@ -10,6 +10,8 @@ from __future__ import annotations
 import json
 import logging
 import os
+import time
+import uuid
 from functools import lru_cache
 from pathlib import Path
 
@@ -17,6 +19,7 @@ import anthropic
 from fastapi import APIRouter, Cookie, HTTPException, Request
 from pydantic import BaseModel
 
+from posthog_client import llm_client, llm_trace_kwargs, posthog_client
 from routers.upload import get_session_ledger, get_subscription_preferences
 from sdk.chat_tools import (
     ledger_date_bounds,
@@ -161,11 +164,11 @@ def _docs_block() -> str:
 
 
 @lru_cache(maxsize=1)
-def _client() -> anthropic.Anthropic:
+def _client():
     api_key = os.getenv("ANTHROPIC_API_KEY")
     if not api_key:
         raise RuntimeError("ANTHROPIC_API_KEY is not set")
-    return anthropic.Anthropic(api_key=api_key)
+    return llm_client(api_key)
 
 
 def _system_blocks() -> list[dict]:
@@ -231,6 +234,8 @@ def chat(
 
     messages = _to_anthropic_messages(chat_request.messages)
     tool_calls: list[str] = []
+    trace_id = str(uuid.uuid4())  # one trace per chat turn
+    llm_kwargs = llm_trace_kwargs(trace_id, session_id) if posthog_client else {}
 
     for _ in range(MAX_TOOL_ITERATIONS):
         try:
@@ -240,6 +245,7 @@ def chat(
                 system=_system_blocks(),
                 tools=TOOLS,
                 messages=messages,
+                **llm_kwargs,
             )
         except anthropic.APIError as exc:
             logger.exception("Anthropic API error")
@@ -249,6 +255,15 @@ def chat(
             reply = "".join(
                 block.text for block in response.content if block.type == "text"
             ).strip()
+            if posthog_client:
+                posthog_client.capture(
+                    "assistant_chat_message_sent",
+                    properties={
+                        "message_count": len(chat_request.messages),
+                        "tool_calls_count": len(tool_calls),
+                        "tools_used": sorted(set(tool_calls)),
+                    },
+                )
             return ChatResponse(reply=reply or "(no response)", tool_calls=tool_calls)
 
         tool_results = []
@@ -256,6 +271,7 @@ def chat(
             if block.type != "tool_use":
                 continue
             tool_calls.append(block.name)
+            tool_start = time.time()
             try:
                 result = _run_tool(block.name, dict(block.input), session_id, request)
                 content = json.dumps(result, default=str)
@@ -264,6 +280,23 @@ def chat(
                 logger.exception("Tool %s failed", block.name)
                 content = json.dumps({"error": str(exc)})
                 is_error = True
+            if posthog_client:
+                span_properties = {
+                    "$ai_trace_id": trace_id,
+                    "$ai_span_id": str(uuid.uuid4()),
+                    "$ai_span_name": block.name,
+                    "$ai_input_state": dict(block.input),
+                    "$ai_output_state": content,
+                    "$ai_latency": time.time() - tool_start,
+                    "$ai_is_error": is_error,
+                }
+                if "posthog_properties" in llm_kwargs:
+                    span_properties.update(llm_kwargs["posthog_properties"])
+                posthog_client.capture(
+                    "$ai_span",
+                    distinct_id=llm_kwargs.get("posthog_distinct_id"),
+                    properties=span_properties,
+                )
             tool_results.append(
                 {
                     "type": "tool_result",

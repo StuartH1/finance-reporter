@@ -1,14 +1,16 @@
 """PnL Reporter — FastAPI entry point."""
 
 import os
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from posthog.integrations.asgi import PosthogASGIMiddleware
 
-from auth import get_current_user
+from auth import identify_posthog_user
 from routers import (
     actions,
     analyst,
@@ -24,10 +26,30 @@ from routers import (
     subscriptions,
     upload,
 )
+from posthog_client import posthog_client
+from posthog_logs import posthog_logger, shutdown_posthog_logs
 from schemas import HealthResponse
 
-app = FastAPI(title="PnL Reporter API", version="1.0.0")
-protected_route_dependencies = [Depends(get_current_user)]
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    posthog_logger.info(
+        "api_started",
+        extra={"app_env": os.getenv("APP_ENV", "development"), "auth_mode": os.getenv("AUTH_MODE", "unknown")},
+    )
+    yield
+    shutdown_posthog_logs()
+    # Flush queued events before shutdown without failing shutdown on network errors.
+    if posthog_client is not None:
+        try:
+            posthog_client.flush()
+        except Exception:
+            pass
+
+
+app = FastAPI(title="PnL Reporter API", version="1.0.0", lifespan=lifespan)
+# identify_posthog_user depends on get_current_user, so auth still runs first.
+protected_route_dependencies = [Depends(identify_posthog_user)]
 
 
 def _cors_allow_origins() -> list[str]:
@@ -87,6 +109,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+if posthog_client is not None:
+    app.add_middleware(PosthogASGIMiddleware, client=posthog_client)
 
 app.include_router(upload.router, prefix="/api", dependencies=protected_route_dependencies)
 app.include_router(ledger.router, prefix="/api", dependencies=protected_route_dependencies)
