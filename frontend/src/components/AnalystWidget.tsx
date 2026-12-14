@@ -1,5 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
+import { captureEvent } from '../analytics/posthog'
 import { AnalystRateLimitError, postAnalystChat } from '../api/client'
 import { readStoredAnalystMessages } from '../api/schemas'
 import type { AnalystMessage } from '../api/types'
@@ -53,7 +54,11 @@ export default function AnalystWidget() {
 
   const mutation = useMutation({
     mutationFn: postAnalystChat,
-    onSuccess: (data) => {
+    onSuccess: (data, variables) => {
+      captureEvent('analyst_message_sent', {
+        message_count: variables.messages.length,
+        is_demo: getDemoMode(),
+      })
       setMessages((prev) => [...prev, { role: 'assistant', content: data.content }])
       setErrorMsg(null)
     },
@@ -67,6 +72,7 @@ export default function AnalystWidget() {
         return prev
       })
       if (err instanceof AnalystRateLimitError) {
+        captureEvent('analyst_rate_limited', { retry_after_seconds: err.retryAfterSeconds })
         setRateLimitUntil(Date.now() + err.retryAfterSeconds * 1000)
         setErrorMsg(null)
       } else {

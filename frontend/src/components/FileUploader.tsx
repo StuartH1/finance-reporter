@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { X } from 'lucide-react'
 import { type DragEvent, useCallback, useEffect, useRef, useState } from 'react'
+import { captureEvent, logLine } from '../analytics/posthog'
 import { uploadFiles } from '../api/client'
 import type { FileResult, UploadResponse } from '../api/types'
 import { useGuestFeature } from '../guest/GuestFeatureProvider'
@@ -59,11 +60,24 @@ function FileUploader({ openRequest = 0 }: FileUploaderProps) {
 
   const uploadMutation = useMutation({
     mutationFn: (files: FileList | File[]) => uploadFiles(files),
-    onSuccess: () => {
+    onSuccess: (data) => {
+      captureEvent('statement_upload_completed', {
+        file_count: data.files.length,
+        successful_file_count: data.files.filter((file) => file.status === 'ok').length,
+        failed_file_count: data.files.filter((file) => file.status === 'error').length,
+        total_transactions: data.total_transactions,
+      })
+      logLine('info', 'statement upload completed', {
+        file_count: data.files.length,
+        failed_file_count: data.files.filter((file) => file.status === 'error').length,
+        total_transactions: data.total_transactions,
+      })
       queryClient.invalidateQueries()
       setIsExpanded(false)
     },
     onError: () => {
+      captureEvent('statement_upload_failed')
+      logLine('error', 'statement upload failed')
       setIsExpanded(true)
     },
   })
@@ -121,6 +135,7 @@ function FileUploader({ openRequest = 0 }: FileUploaderProps) {
   const acceptPrivacyAndContinue = () => {
     setPrivacyAccepted(true)
     setShowPrivacyModal(false)
+    captureEvent('privacy_notice_accepted')
     if (!isGuestDemo) {
       try {
         localStorage.setItem('finance-reporter.privacy-accepted', '1')

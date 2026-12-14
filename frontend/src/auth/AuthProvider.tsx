@@ -1,3 +1,4 @@
+import posthog from 'posthog-js'
 import {
   createContext,
   type ReactNode,
@@ -7,6 +8,7 @@ import {
   useMemo,
   useState,
 } from 'react'
+import { captureEvent, logLine } from '../analytics/posthog'
 import { setAccessTokenProvider } from '../api/client'
 import {
   type AuthClaims,
@@ -52,8 +54,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => setAccessTokenProvider(null)
   }, [])
 
+  // Identify on sign-in and on page refresh while a session exists, keyed on the
+  // stable Cognito `sub`. Email/name are person properties, never event properties.
+  const claimsSub = claims?.sub
+  const claimsEmail = claims?.email
+  const claimsName = claims?.name
+  useEffect(() => {
+    if (!claimsSub || !posthog.__loaded) return
+    posthog.identify(claimsSub, {
+      ...(claimsEmail ? { email: claimsEmail } : {}),
+      ...(claimsName ? { name: claimsName } : {}),
+    })
+  }, [claimsSub, claimsEmail, claimsName])
+
   const signIn = useCallback(async (returnPath?: string) => {
     setError(null)
+    captureEvent('sign_in_started')
     try {
       await beginCognitoSignIn(returnPath)
     } catch (err) {
@@ -65,6 +81,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(() => {
     clearTokens()
+    if (posthog.__loaded) posthog.reset()
     setClaims(null)
     setStatus(isCognitoConfigured() ? 'signed-out' : 'not-configured')
     signOutWithCognito()
@@ -76,8 +93,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { returnPath } = await completeCognitoSignIn()
       setClaims(getSignedInClaims())
       setStatus('signed-in')
+      captureEvent('sign_in_completed')
+      logLine('info', 'sign-in completed')
       return returnPath
     } catch (err) {
+      logLine('error', 'sign-in failed', { stage: 'complete_cognito_sign_in' })
       const message = err instanceof Error ? err.message : 'Sign-in failed.'
       setError(message)
       setStatus(isCognitoConfigured() ? 'signed-out' : 'not-configured')

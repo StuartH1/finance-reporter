@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Car, ChevronDown, Circle, Home, Play, Plus, TrendingUp, Utensils, Zap } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
+import { captureEvent } from '../analytics/posthog'
 import {
   getCancelInfo,
   getSubscriptions,
@@ -305,6 +306,11 @@ export function ReviewSection({ item }: { item: SubscriptionItem }) {
   const mutation = useMutation({
     mutationFn: () => reviewSubscription(item.stream_id),
     onSuccess: (data) => {
+      captureEvent('subscription_review_requested', {
+        verdict: data.verdict,
+        cached: data.cached,
+        reason_type: item.price_increase ? 'price_increase' : 'new_recurring',
+      })
       queryClient.setQueryData(queryKeys.subscriptions.review(item.stream_id), data)
     },
   })
@@ -552,7 +558,10 @@ function SubscriptionCenter() {
       streamId: string
       update: { essential?: boolean; ignored?: boolean }
     }) => updateSubscriptionPreferences(streamId, update),
-    onSuccess: () => {
+    onSuccess: (_data, { update }) => {
+      if (update.essential !== undefined) {
+        captureEvent('subscription_essential_toggled', { essential: update.essential })
+      }
       queryClient.invalidateQueries({ queryKey: queryKeys.subscriptions.list })
       queryClient.invalidateQueries({ queryKey: queryKeys.subscriptions.alerts })
     },
@@ -575,7 +584,10 @@ function SubscriptionCenter() {
 
   const buildActions = (item: SubscriptionItem, allowCancelHelp: boolean): RowActions => ({
     onToggleEssential: () => updatePreference(item.stream_id, { essential: !item.essential }),
-    onCancelHelp: () => setCancelPanelItem(item),
+    onCancelHelp: () => {
+      captureEvent('subscription_cancel_help_opened', { cadence: item.cadence })
+      setCancelPanelItem(item)
+    },
     showCancelHelp: allowCancelHelp,
     isEssential: item.essential,
   })
@@ -592,7 +604,12 @@ function SubscriptionCenter() {
       return
     prefMutation.mutate(
       { streamId: cancelPanelItem.stream_id, update: { ignored: true } },
-      { onSuccess: () => setCancelPanelItem(null) },
+      {
+        onSuccess: () => {
+          captureEvent('subscription_tracking_stopped', { cadence: cancelPanelItem.cadence })
+          setCancelPanelItem(null)
+        },
+      },
     )
   }
 
