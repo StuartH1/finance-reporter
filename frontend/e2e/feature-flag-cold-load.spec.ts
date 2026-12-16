@@ -15,16 +15,25 @@ const CHAT_URL = /\/chat(\?|$)/
 const DASHBOARD_URL = /localhost:5173\/(\?|$)/
 
 type FlagsMock = {
-  /** How many flags requests have been answered so far. */
+  /** How many flags requests have been answered (or failed) so far. */
   answered: () => number
   /** Resolves once the first flags response has been sent to the app. */
   firstAnswer: Promise<void>
 }
 
-/** Pretend PostHog says whether ai-analyst is on, answering after delayMs. */
+/** Pretend PostHog says whether ai-analyst is on, answering after delayMs, or make the flags request fail. */
 async function mockAiAnalystFlag(
   page: Page,
-  { enabled, delayMs = FLAGS_DELAY_MS }: { enabled: boolean; delayMs?: number },
+  {
+    enabled,
+    delayMs = FLAGS_DELAY_MS,
+    failure,
+  }: {
+    enabled: boolean
+    delayMs?: number
+    // Make every flags attempt fail: 'abort' = network error / ad blocker, 'server-error' = HTTP 500.
+    failure?: 'abort' | 'server-error'
+  },
 ): Promise<FlagsMock> {
   let answered = 0
   let markAnswered: () => void = () => {}
@@ -33,6 +42,14 @@ async function mockAiAnalystFlag(
   })
   // posthog-js asks for flags at /flags/?v=2 (older versions used /decide/).
   await page.route(/\/flags\/?\?|\/decide\/?\?/, async (route) => {
+    if (failure) {
+      // Fail every attempt, including posthog-js retries.
+      if (failure === 'abort') await route.abort('failed')
+      else await route.fulfill({ status: 500, contentType: 'application/json', body: '{}' })
+      answered++
+      markAnswered()
+      return
+    }
     await new Promise((resolve) => setTimeout(resolve, delayMs))
     await route.fulfill({
       contentType: 'application/json',
@@ -114,3 +131,42 @@ test('flag off: direct load of /chat redirects to / and hides Ask AI', async ({ 
   await expect(page).toHaveURL(DASHBOARD_URL)
   await expect(askAiLinks(page)).toHaveCount(0)
 })
+
+// PostHog's flags request FAILS (network error / ad blocker, or a 5xx from PostHog).
+// A user who opens /chat directly in a fresh context should not sit on the "Loading page"
+// fallback forever: within ~10s they should end up somewhere definite, either redirected
+// to / or shown the chat. Each test records which outcome actually happens.
+const FLAGS_FAILURE_WAIT_MS = 10_000
+const loadingFallback = (page: Page) => page.getByRole('region', { name: 'Loading page' })
+
+for (const failure of ['abort', 'server-error'] as const) {
+  const label = failure === 'abort' ? 'network error (route.abort)' : 'HTTP 500'
+  test(`flags request fails: ${label}, cold direct load of /chat does not stay on the loading fallback`, async ({
+    page,
+  }, testInfo) => {
+    const flags = await mockAiAnalystFlag(page, { enabled: true, failure })
+
+    await page.goto('/chat')
+    await page.waitForTimeout(FLAGS_FAILURE_WAIT_MS)
+
+    const url = new URL(page.url())
+    const onFallback = await loadingFallback(page).isVisible()
+    const onChat = await chatHeading(page).isVisible()
+    const onDashboard = DASHBOARD_URL.test(page.url())
+    const outcome = onFallback
+      ? 'stuck on loading fallback'
+      : onChat
+        ? 'chat shown'
+        : onDashboard
+          ? 'redirected to /'
+          : 'other'
+    const summary = `${label}: outcome=${outcome}; url=${url.pathname}${url.search}; failedFlagsRequests=${flags.answered()}`
+    console.log(summary)
+    testInfo.annotations.push({ type: 'outcome', description: summary })
+
+    // Every flags attempt failed, including posthog-js retries.
+    expect(flags.answered()).toBeGreaterThan(0)
+    await expect(loadingFallback(page), summary).toBeHidden()
+    expect(onChat || (onDashboard && !onFallback), summary).toBe(true)
+  })
+}
