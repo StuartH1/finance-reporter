@@ -4,7 +4,10 @@ import '@fontsource-variable/sora'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
+import { captureReactCaughtError, initPostHog } from './analytics/posthog'
 import './styles/index.css'
+
+initPostHog()
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -21,7 +24,11 @@ if (!rootElement) {
   throw new Error('Root element not found.')
 }
 
-createRoot(rootElement).render(
+const root = createRoot(rootElement, {
+  onCaughtError: captureReactCaughtError,
+})
+
+root.render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <App />

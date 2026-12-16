@@ -23,7 +23,7 @@ describe('app navigation', () => {
       },
       {
         label: null,
-        items: [{ to: '/chat', label: 'Ask AI', icon: 'chat' }],
+        items: [{ to: '/chat', label: 'Ask AI', icon: 'chat', requiresFlag: 'ai-analyst' }],
       },
     ])
   })
@@ -37,5 +37,12 @@ describe('app navigation', () => {
       'Goals',
       'Ask AI',
     ])
+  })
+
+  it('hides Ask AI when the ai-analyst flag is off', () => {
+    const isFlagEnabled = (key: string) => key !== 'ai-analyst'
+
+    expect(getNavItems(isFlagEnabled).map((item) => item.label)).not.toContain('Ask AI')
+    expect(getNavGroups(isFlagEnabled).some((group) => group.label === null)).toBe(false)
   })
 })

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { captureEvent } from '../analytics/posthog'
 import { getBudget, getBudgetVsActual, getLedger, getMonthlyPnl, updateBudget } from '../api/client'
 import { queryKeys } from '../api/queryKeys'
 import type { BudgetItem } from '../api/types'
@@ -331,7 +332,12 @@ function BudgetEditor({ selectedMonthKey, onSelectedMonthKeyChange }: BudgetEdit
 
   const saveMutation = useMutation({
     mutationFn: (budget: Record<string, number>) => updateBudget(budget),
-    onSuccess: () => {
+    onSuccess: (_data, budget) => {
+      captureEvent('budget_saved', {
+        category_count: Object.keys(budget).length,
+        total_monthly_budget: Object.values(budget).reduce((sum, amount) => sum + amount, 0),
+        build_mode: budgetMode,
+      })
       queryClient.invalidateQueries({ queryKey: ['budget'] })
       setSaved(true)
     },
@@ -490,6 +496,12 @@ function BudgetEditor({ selectedMonthKey, onSelectedMonthKeyChange }: BudgetEdit
 
     setItems(updated)
     setSaved(false)
+    captureEvent('budget_guided_split_applied', {
+      preset: guidedPreset,
+      needs_pct: guidedNeedsPct,
+      wants_pct: guidedWantsPct,
+      savings_pct: guidedSavingsPct,
+    })
     setSuggestionStatus(
       `Applied ${guidedNeedsPct}/${guidedWantsPct}/${guidedSavingsPct} using ${monthLabelFromKey(selectedMonthKey ?? '')} income (${fmt(selectedMonthIncome)}).`,
     )

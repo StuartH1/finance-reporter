@@ -7,6 +7,7 @@ import {
   useMemo,
   useState,
 } from 'react'
+import { captureEvent } from '../analytics/posthog'
 import { useAuth } from '../auth/AuthProvider'
 import { getGuestDemoMode, setDemoMode } from '../demo/mode'
 
@@ -57,6 +58,7 @@ export function GuestFeatureProvider({ children }: { children: ReactNode }) {
   }, [prompt])
 
   const showGuestFeature = useCallback((nextPrompt: GuestFeaturePrompt) => {
+    captureEvent('guest_feature_prompt_shown', { prompt_title: nextPrompt.title })
     setPrompt(nextPrompt)
   }, [])
 
@@ -72,6 +74,7 @@ export function GuestFeatureProvider({ children }: { children: ReactNode }) {
   const guardGuestFeature = useCallback(
     (nextPrompt: GuestFeaturePrompt) => {
       if (!isGuestDemo) return false
+      captureEvent('guest_feature_prompt_shown', { prompt_title: nextPrompt.title })
       setPrompt(nextPrompt)
       return true
     },

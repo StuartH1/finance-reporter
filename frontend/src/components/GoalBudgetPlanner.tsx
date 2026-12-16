@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
+import { captureEvent } from '../analytics/posthog'
 import {
   createGoal,
   getGoals,
@@ -169,6 +170,13 @@ function GoalBudgetPlanner() {
       return createGoal(payload)
     },
     onSuccess: () => {
+      captureEvent('goal_saved', {
+        is_update: editingGoalId !== null,
+        category: goalCategory,
+        priority: Number.parseInt(goalPriority, 10) || 3,
+        status: goalStatus,
+        has_target_date: goalTargetDate !== '',
+      })
       queryClient.invalidateQueries({ queryKey: queryKeys.goals.list })
       setGoalName('')
       setGoalAmount('1000')
@@ -192,6 +200,12 @@ function GoalBudgetPlanner() {
         goal_ids: activeGoals.map((goal) => goal.id),
       }),
     onSuccess: (plan) => {
+      captureEvent('paycheck_plan_generated', {
+        mode: plan.allocation_mode,
+        goal_count: plan.goal_allocations.length,
+        obligation_count: fixedObligations.length,
+        warning_count: plan.warnings.length,
+      })
       setRecommendedPlan(plan)
       setDraftPlan({
         paycheck_amount: plan.paycheck_amount,
@@ -209,8 +223,14 @@ function GoalBudgetPlanner() {
   })
 
   const saveMutation = useMutation({
-    mutationFn: (payload: DraftPlan) => savePaycheckPlan(payload),
-    onSuccess: () => {
+    mutationFn: ({ plan }: { plan: DraftPlan; accepted: 'recommendation' | 'custom_split' }) =>
+      savePaycheckPlan(plan),
+    onSuccess: (_data, { plan, accepted }) => {
+      captureEvent('paycheck_plan_saved', {
+        mode: plan.mode,
+        accepted,
+        goal_count: plan.goal_allocations.length,
+      })
       queryClient.invalidateQueries({ queryKey: queryKeys.goals.savedPlan })
       setSaveMessage('Custom split saved.')
     },
@@ -232,7 +252,7 @@ function GoalBudgetPlanner() {
     goalMutation.mutate()
   }
 
-  const savePlan = (payload: DraftPlan) => {
+  const savePlan = (payload: DraftPlan, accepted: 'recommendation' | 'custom_split') => {
     if (
       guardGuestFeature({
         title: 'Sign in to save paycheck plans',
@@ -242,7 +262,7 @@ function GoalBudgetPlanner() {
     ) {
       return
     }
-    saveMutation.mutate(payload)
+    saveMutation.mutate({ plan: payload, accepted })
   }
 
   const goalProgressPct = (goal: Goal) => Math.max(0, Math.min(100, goal.progress_pct || 0))
@@ -607,11 +627,14 @@ function GoalBudgetPlanner() {
                       0,
                     ),
                   )
-                  savePlan({
-                    ...draftPlan,
-                    goals: normalizedGoals,
-                    goal_allocations: goalAllocations,
-                  })
+                  savePlan(
+                    {
+                      ...draftPlan,
+                      goals: normalizedGoals,
+                      goal_allocations: goalAllocations,
+                    },
+                    'custom_split',
+                  )
                 }}
                 disabled={saveMutation.isPending || !draftTotalValid}
               >
@@ -621,20 +644,23 @@ function GoalBudgetPlanner() {
                 type="button"
                 className="ghost-button"
                 onClick={() =>
-                  savePlan({
-                    paycheck_amount: recommendedPlan.paycheck_amount,
-                    fixed_obligations: fixedObligations,
-                    safety_buffer_reserved: recommendedPlan.safety_buffer_reserved,
-                    minimum_emergency_buffer: effectiveMinimumEmergencyBuffer,
-                    mode:
-                      recommendedPlan.allocation_mode === 'aggressive_savings'
-                        ? 'aggressive_savings'
-                        : 'balanced',
-                    needs: recommendedPlan.needs,
-                    goals: recommendedPlan.goals,
-                    discretionary: recommendedPlan.discretionary,
-                    goal_allocations: recommendedPlan.goal_allocations,
-                  })
+                  savePlan(
+                    {
+                      paycheck_amount: recommendedPlan.paycheck_amount,
+                      fixed_obligations: fixedObligations,
+                      safety_buffer_reserved: recommendedPlan.safety_buffer_reserved,
+                      minimum_emergency_buffer: effectiveMinimumEmergencyBuffer,
+                      mode:
+                        recommendedPlan.allocation_mode === 'aggressive_savings'
+                          ? 'aggressive_savings'
+                          : 'balanced',
+                      needs: recommendedPlan.needs,
+                      goals: recommendedPlan.goals,
+                      discretionary: recommendedPlan.discretionary,
+                      goal_allocations: recommendedPlan.goal_allocations,
+                    },
+                    'recommendation',
+                  )
                 }
                 disabled={saveMutation.isPending}
               >
