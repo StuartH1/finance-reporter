@@ -1,7 +1,16 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { Moon, Sun } from 'lucide-react'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { BrowserRouter, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import {
+  BrowserRouter,
+  Navigate,
+  NavLink,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from 'react-router-dom'
+import { FEATURE_FLAGS, useFeatureFlag } from './analytics/featureFlags'
 import { clearDemoSession, seedDemoSession } from './api/client'
 import { type AppNavItem, getNavGroups, getNavItems } from './appNavigation'
 import { AuthProvider, useAuth } from './auth/AuthProvider'
@@ -18,9 +27,6 @@ const Chat = lazy(() => import('./pages/Chat'))
 const Goals = lazy(() => import('./pages/Goals'))
 const Subscriptions = lazy(() => import('./pages/Subscriptions'))
 const FileUploader = lazy(() => import('./components/FileUploader'))
-
-const navGroups = getNavGroups()
-const navItems = getNavItems()
 
 const SIDEBAR_PREF_KEY = 'pnl-reporter.sidebar-collapsed'
 const THEME_PREF_KEY = 'pnl-reporter.theme'
@@ -59,7 +65,7 @@ function UploadFallback() {
   )
 }
 
-function MobileNav() {
+function MobileNav({ navItems }: { navItems: AppNavItem[] }) {
   return (
     <nav className="mobile-nav" aria-label="Mobile Navigation">
       {navItems.map((item) => (
@@ -139,6 +145,11 @@ function NavIcon({ icon }: { icon: AppNavItem['icon'] }) {
 }
 
 function AppShell() {
+  const aiAnalystEnabled = useFeatureFlag(FEATURE_FLAGS.aiAnalyst)
+  const isFlagEnabled = (key: string) =>
+    key !== FEATURE_FLAGS.aiAnalyst || aiAnalystEnabled === true
+  const navGroups = getNavGroups(isFlagEnabled)
+  const navItems = getNavItems(isFlagEnabled)
   const auth = useAuth()
   const guestFeature = useGuestFeature()
   const queryClient = useQueryClient()
@@ -299,7 +310,7 @@ function AppShell() {
 
   return (
     <div className={`app ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
-      <MobileNav />
+      <MobileNav navItems={navItems} />
       <aside
         className={`icon-rail ${sidebarCollapsed ? 'collapsed' : ''}`}
         aria-label="Primary Navigation"
@@ -419,7 +430,18 @@ function AppShell() {
               <Route path="/cash-flow" element={<CashFlow />} />
               <Route path="/budget" element={<Budget />} />
               <Route path="/subscriptions" element={<Subscriptions />} />
-              <Route path="/chat" element={<Chat />} />
+              <Route
+                path="/chat"
+                element={
+                  aiAnalystEnabled === undefined ? (
+                    <RouteFallback />
+                  ) : aiAnalystEnabled ? (
+                    <Chat />
+                  ) : (
+                    <Navigate to="/" replace />
+                  )
+                }
+              />
               <Route path="/goals" element={<Goals />} />
             </Routes>
           </Suspense>

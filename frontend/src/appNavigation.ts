@@ -1,7 +1,11 @@
+import { FEATURE_FLAGS, type FeatureFlagKey } from './analytics/featureFlags'
+
 export type AppNavItem = {
   to: string
   label: string
   icon: 'dashboard' | 'cashflow' | 'budget' | 'goals' | 'subscriptions' | 'chat'
+  // Hidden unless this feature flag is on.
+  requiresFlag?: FeatureFlagKey
 }
 
 export type AppNavGroup = {
@@ -27,14 +31,23 @@ const navGroups: AppNavGroup[] = [
   },
   {
     label: null,
-    items: [{ to: '/chat', label: 'Ask AI', icon: 'chat' }],
+    items: [{ to: '/chat', label: 'Ask AI', icon: 'chat', requiresFlag: FEATURE_FLAGS.aiAnalyst }],
   },
 ]
 
-export function getNavGroups(): AppNavGroup[] {
+type IsFlagEnabled = (key: FeatureFlagKey) => boolean
+
+const allFlagsEnabled: IsFlagEnabled = () => true
+
+export function getNavGroups(isFlagEnabled: IsFlagEnabled = allFlagsEnabled): AppNavGroup[] {
   return navGroups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => !item.requiresFlag || isFlagEnabled(item.requiresFlag)),
+    }))
+    .filter((group) => group.items.length > 0)
 }
 
-export function getNavItems(): AppNavItem[] {
-  return navGroups.flatMap((group) => group.items)
+export function getNavItems(isFlagEnabled: IsFlagEnabled = allFlagsEnabled): AppNavItem[] {
+  return getNavGroups(isFlagEnabled).flatMap((group) => group.items)
 }
